@@ -1,0 +1,63 @@
+# Video-sortera konfigurācija. Visi lauki ir neobligāti – trūkstošie tiek ņemti no noklusējuma.
+
+extensions: [".mp4", ".mov", ".mkv", ".avi", ".mts", ".m2ts", ".ts"]
+ffprobe_path: null            # piem. "C:/ffmpeg/bin/ffprobe.exe", ja nav PATH
+
+cache:
+  enabled: true
+  path: ".video_sorter_cache.sqlite"
+
+grouping:
+  method: time_gap            # time_gap (galvenā) | dbscan (alternatīva)
+  gap_minutes: 30             # ja starp video beigām un nākamā sākumu > N min -> jauns notikums
+  sensitivity: medium         # low | medium | high
+  sensitivity_factors:        # faktiskais sprīdis = gap_minutes * koeficients
+    low: 2.0                  #   zems jutīgums  -> garāks sprīdis -> mazāk notikumu
+    medium: 1.0
+    high: 0.5                 #   augsts jutīgums -> īsāks sprīdis -> vairāk notikumu
+  use_device: false           # katru ierīci (kameru) grupēt atsevišķi
+  use_gps: false              # sadalīt notikumu, ja GPS attālums > gps_radius_km
+  gps_radius_km: 1.0
+  suggest_names: false        # automātiski ieteikt notikuma nosaukumu no datuma/GPS vietas
+
+scoring:
+  weights:                    # relatīvi svari (tiek pārnormēti)
+    technical: 0.25
+    duration: 0.15
+    motion: 0.20
+    sharpness: 0.30
+    exposure: 0.10
+  use_exposure: true          # false = ekspozīcija netiek vērtēta
+  technical:
+    ref_width: 1920
+    ref_height: 1080
+    ref_bitrate_mbps: 8.0     # bitreits, no kura tiek dots pilns punktu skaits
+    resolution_share: 0.6     # izšķirtspējas daļa tehniskajā vērtējumā (pārējais – bitreits)
+  duration:                   # sekundes
+    min_ok: 3                 # īsāks par šo -> stipri mazāk lietderīgs
+    ideal_min: 6
+    ideal_max: 60             # ideālais diapazons: 6–60 s
+    max_ok: 300               # garāks -> vērtējums strauji krīt
+  motion:                     # vidējā kadru starpība (0–255 skalā)
+    zero_low: 0.3             # gandrīz statisks
+    full_low: 3.0
+    full_high: 25.0
+    zero_high: 70.0           # pārāk haotisks/saraustīts
+  sharpness:
+    ref_variance: 500.0       # Laplacian variance, kas dod 100 punktus
+  exposure:                   # vidējais spilgtums (0–255)
+    zero_low: 15
+    full_low: 70
+    full_high: 180
+    zero_high: 245
+
+analysis:                     # maiņa invalidē keša kadru statistiku
+  sample_fps: 1.0             # ~1 kadrs sekundē
+  max_frames: 40              # maks. kadru skaits uz video
+  resize_width: 480
+  backend: auto               # auto | opencv | ffmpeg (auto lieto ffmpeg .mts/.avi/.mkv failiem)
+  ffmpeg_extensions: [".mts", ".m2ts", ".ts", ".avi", ".mkv"]
+  workers: 4                  # paralēlo pavedienu skaits mapes analīzei
+
+organizer:
+  rename: false               # pievienot YYYYMMDD_HHMMSS_ faila nosaukuma sākumā

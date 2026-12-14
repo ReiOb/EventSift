@@ -1,0 +1,11 @@
+opencv-python
+numpy
+pandas
+scikit-learn
+scipy
+PyYAML
+tqdm
+Pillow
+matplotlib
+PySide6
+pytest

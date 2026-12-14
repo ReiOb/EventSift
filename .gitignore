@@ -1,0 +1,15 @@
+# Virtuālā vide un Python kešs
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Lokālais analīzes kešs un pagaidu dati
+*.sqlite
+*.sqlite-journal
+_demo/
+
+# Lokālie eksperimenta rezultāti un personīgo video ekrānšāviņi
+results/
+docs/gui_real_*.png
