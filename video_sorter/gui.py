@@ -117,20 +117,21 @@ def score_color(score: float) -> QColor:
     return QColor("#8c3b3b")
 
 
-def middle_frame_pixmap(path, width: int = 340, duration: float = 0.0, ffprobe_path=None):
-    """Sīktēls no fotoattēla (iesk. HEIC) vai video vidējā kadra (.mts/.avi -> ffmpeg -ss)."""
+def middle_frame_pixmap(path, width: int = 340, max_height: int = 230, duration: float = 0.0, ffprobe_path=None):
+    """Sīktēls no fotoattēla (iesk. HEIC) vai video vidējā kadra (.mts/.avi -> ffmpeg -ss).
+
+    Ierobežo gan platumu, gan augstumu, lai arī vertikāli (9:16) foto/video nesaspiestu
+    labā paneļa svaru slīdņus.
+    """
     p = Path(path)
     if is_photo_path(p):
         try:
-            from PIL import Image, ImageOps
+            from PIL import Image
 
             ensure_heif_registered()
             with Image.open(p) as raw_img:
                 img = _to_rgb_no_warn(raw_img)
-                w, h = img.size
-                if w > width:
-                    new_h = max(1, int(round(h * width / w)))
-                    img = img.resize((width, new_h), Image.Resampling.LANCZOS)
+                img.thumbnail((width, max_height), Image.Resampling.LANCZOS)
                 w, h = img.size
                 data = img.tobytes("raw", "RGB")
                 qimg = QImage(data, w, h, 3 * w, QImage.Format_RGB888).copy()
@@ -145,8 +146,8 @@ def middle_frame_pixmap(path, width: int = 340, duration: float = 0.0, ffprobe_p
             ffmpeg_cmd = ffmpeg_from_ffprobe(find_ffprobe(ffprobe_path))
             ss = max(0.0, duration / 2.0) if duration > 0 else 0.5
             cmd = [ffmpeg_cmd, "-v", "error", "-ss", f"{ss:.2f}", "-i", str(p),
-                   "-vf", f"yadif=0:-1:1,scale={width}:-2", "-frames:v", "1",
-                   "-f", "image2pipe", "-vcodec", "png", "-"]
+                   "-vf", f"yadif=0:-1:1,scale={width}:{max_height}:force_original_aspect_ratio=decrease",
+                   "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"]
             proc = subprocess.run(cmd, capture_output=True, timeout=15)
             if proc.returncode == 0 and proc.stdout:
                 pm = QPixmap()
@@ -176,7 +177,7 @@ def middle_frame_pixmap(path, width: int = 340, duration: float = 0.0, ffprobe_p
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             h, w = rgb.shape[:2]
             img = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888).copy()
-            return QPixmap.fromImage(img).scaledToWidth(width, Qt.SmoothTransformation)
+            return QPixmap.fromImage(img).scaled(width, max_height, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         except Exception:
             return None
 
@@ -994,7 +995,15 @@ class MainWindow(QMainWindow):
         self.custom_event_names.clear()
         self.manual_selected.clear()
         self.set_data(items)
-        msg = f"Gatavs: {len(items)} video, {len(self.events)} notikumi."
+        n_vid = sum(not i.is_photo for i in items)
+        n_ph = sum(i.is_photo for i in items)
+        if n_ph and n_vid:
+            parts_txt = f"{n_vid} video, {n_ph} foto"
+        elif n_ph:
+            parts_txt = f"{n_ph} foto"
+        else:
+            parts_txt = f"{n_vid} video"
+        msg = f"Gatavs: {parts_txt}, {len(self.events)} notikumi."
         if problems:
             msg += f" Izlaisti faili: {len(problems)}."
             QMessageBox.warning(self, "Daži faili izlaisti",
