@@ -87,12 +87,12 @@ if exist "%~1\ffprobe.exe" set "PATH=%PATH%;%~1"
 exit /b 0
 
 :launch_gui
-if "%VIDEO_SORTER_DRY_LAUNCH%"=="1" (
+if "%EVENTSIFT_DRY_LAUNCH%"=="1" (
     echo LAUNCH_CHECK_OK: "%VENV_PY%"
     exit /b 0
 )
-echo Palaizu Video-sorteris GUI...
-"%VENV_PY%" -m video_sorter.gui
+echo Palaizu EventSift GUI...
+"%VENV_PY%" -m event_sift.gui
 if errorlevel 1 (
     echo.
     echo Programma beidzas ar kludu. Nokopee augstak redzamo tekstu un atsuti izstradatajam.
@@ -109,6 +109,6 @@ exit /b 1
 
 :err_zip
 echo BRIDINAJUMS: izskatas, ka fails tiek palaists tiesi no ZIP arhiva.
-echo Vispirms izpako visu ZIP arhivu uz parastu mapi (piem., C:\video-sorter) un palaid run_gui.bat no turienes.
+echo Vispirms izpako visu ZIP arhivu uz parastu mapi (piem., C:\EventSift) un palaid run_gui.bat no turienes.
 pause
 exit /b 1

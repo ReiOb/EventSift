@@ -1,9 +1,9 @@
-"""Grafiskā lietotāja saskarne (PySide6):
+"""EventSift grafiskā lietotāja saskarne (PySide6):
 tabula, filtri, priekšskatījums, notikumu nosaukumu ieteikumi,
 reāllaika vērtējuma svaru pielāgošana, salīdzināšana ar manuālo atlasi (precision/recall),
-eksports un organizēšana.
+statistika, eksports un organizēšana.
 
-Palaišana:  python -m video_sorter.gui
+Palaišana:  python -m event_sift.gui
 """
 from __future__ import annotations
 
@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from . import APP_NAME, __version__
 from .comparison import (
     compare_selection,
     load_manual_selection,
@@ -567,7 +568,7 @@ class StatisticsDialog(QDialog):
         self.canvas.draw()
 
     def _save_png(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Saglabāt statistikas grafikus", "arhiva_statistika.png", "PNG (*.png)")
+        path, _ = QFileDialog.getSaveFileName(self, "Saglabāt statistikas grafikus", "eventsift_statistika.png", "PNG (*.png)")
         if path:
             self.fig.savefig(path, dpi=220, facecolor=self.fig.get_facecolor())
 
@@ -586,8 +587,8 @@ class MainWindow(QMainWindow):
         self.weight_pct_labels: dict[str, QLabel] = {}
         self._updating_table = False
         self.worker = None
-        self.setWindowTitle("Video-sorteris – notikumi un kvalitātes filtrēšana")
-        self.resize(1400, 860)
+        self.setWindowTitle(f"{APP_NAME} – Notikumu organizēšana un kvalitātes filtrēšana")
+        self.resize(1400, 880)
         self._build_ui()
 
     # ---------- UI ----------
@@ -595,12 +596,41 @@ class MainWindow(QMainWindow):
         root = QWidget()
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
+        layout.setSpacing(6)
+
+        # 0) Programmas nosaukuma virsraksta josla
+        header = QFrame()
+        header.setStyleSheet(
+            "QFrame { background: #242933; border: 1px solid #343a46; "
+            "border-left: 4px solid #2f6fed; border-radius: 6px; }"
+            "QLabel { border: none; background: transparent; }"
+        )
+        hl = QHBoxLayout(header)
+        hl.setContentsMargins(12, 6, 12, 6)
+        self.brand_label = QLabel(
+            "<span style='font-size:18px; font-weight:700; color:#ffffff'>Event</span>"
+            "<span style='font-size:18px; font-weight:700; color:#6ca4ff'>Sift</span>"
+        )
+        sub_label = QLabel(
+            "<span style='color:#9aa5b8; font-size:12px'>"
+            "Notikumos balstīta video un foto organizēšana un kvalitātes filtrēšana</span>"
+        )
+        ver_label = QLabel(
+            f"<span style='background:#2f3644; color:#b8c4d9; font-size:11px; "
+            f"padding:2px 8px; border-radius:4px'>v{__version__}</span>"
+        )
+        hl.addWidget(self.brand_label)
+        hl.addSpacing(10)
+        hl.addWidget(sub_label)
+        hl.addStretch(1)
+        hl.addWidget(ver_label)
+        layout.addWidget(header)
 
         # 1) Avots un grupēšana
         src_box = QGroupBox("1. Avots un grupēšana")
         src = QHBoxLayout(src_box)
         self.folder_edit = QLineEdit()
-        self.folder_edit.setPlaceholderText("Mape ar video failiem…")
+        self.folder_edit.setPlaceholderText("Mape ar video vai foto failiem…")
         btn_browse = QPushButton("Izvēlēties…")
         btn_browse.setObjectName("secondary")
         btn_browse.clicked.connect(self._choose_folder)
@@ -1235,7 +1265,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Nav datu", "Nav ko eksportēt (pārbaudi filtrus).")
             return
         flt = "CSV (*.csv)" if kind == "csv" else "JSON (*.json)"
-        path, _ = QFileDialog.getSaveFileName(self, "Saglabāt", f"video_saraksts.{kind}", flt)
+        path, _ = QFileDialog.getSaveFileName(self, "Saglabāt", f"eventsift_saraksts.{kind}", flt)
         if not path:
             return
         try:

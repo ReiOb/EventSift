@@ -5,17 +5,17 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
-from video_sorter.comparison import (
+from event_sift.comparison import (
     compare_selection,
     load_manual_selection,
     save_manual_selection,
     sweep_selection_thresholds,
 )
-from video_sorter.config import load_config, save_scoring_weights
-from video_sorter.grouping import group_items, place_from_gps, suggest_event_name
-from video_sorter.models import SubScores
-from video_sorter.organizer import plan_organization
-from video_sorter.scoring import recompute_scores
+from event_sift.config import load_config, save_scoring_weights
+from event_sift.grouping import group_items, place_from_gps, suggest_event_name
+from event_sift.models import SubScores
+from event_sift.organizer import plan_organization
+from event_sift.scoring import recompute_scores
 
 
 def test_event_name_suggestion_gps_and_holiday(cfg, make_item):
@@ -103,7 +103,7 @@ def test_manual_selection_comparison_and_csv_roundtrip(make_item, tmp_path):
 
 def test_gui_weights_event_rename_and_comparison(cfg, make_item):
     from PySide6.QtWidgets import QApplication
-    from video_sorter.gui import ComparisonDialog, MainWindow, StatisticsDialog
+    from event_sift.gui import ComparisonDialog, MainWindow, StatisticsDialog
 
     app = QApplication.instance() or QApplication([])
     items = [
@@ -149,7 +149,7 @@ def test_gui_weights_event_rename_and_comparison(cfg, make_item):
 
 
 def test_cache_signature_ignores_workers(cfg):
-    from video_sorter.cache import analysis_signature
+    from event_sift.cache import analysis_signature
 
     sig1 = analysis_signature(cfg)
     cfg["analysis"]["workers"] = 1

@@ -1,8 +1,8 @@
 import pytest
 
-from video_sorter import scoring
-from video_sorter.models import SubScores
-from video_sorter.scoring import (analyze_video, compute_subscores, compute_total, score_duration,
+from event_sift import scoring
+from event_sift.models import SubScores
+from event_sift.scoring import (analyze_video, compute_subscores, compute_total, score_duration,
                                   score_exposure, score_motion, score_sharpness,
                                   score_technical, target_size, trapezoid)
 

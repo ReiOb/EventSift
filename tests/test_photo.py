@@ -7,16 +7,16 @@ import numpy as np
 import pytest
 from PIL import Image, ImageFilter
 
-from video_sorter.filtering import filter_items
-from video_sorter.grouping import group_items
-from video_sorter.photo import (
+from event_sift.filtering import filter_items
+from event_sift.grouping import group_items
+from event_sift.photo import (
     analyze_photo,
     detect_photo_bursts,
     ensure_heif_registered,
     hamming_distance,
     read_photo_metadata,
 )
-from video_sorter.pipeline import analyze_folder
+from event_sift.pipeline import analyze_folder
 
 
 def _make_checkerboard(w=1600, h=1200, cell=24) -> Image.Image:
@@ -124,7 +124,7 @@ def test_heic_photo_support_and_gui_thumbnail(cfg, tmp_path):
     assert stats["sharpness"][0] > 50 and len(stats["dhash"]) == 16
 
     from PySide6.QtWidgets import QApplication
-    from video_sorter.gui import MainWindow, middle_frame_pixmap
+    from event_sift.gui import MainWindow, middle_frame_pixmap
 
     app = QApplication.instance() or QApplication([])
     pm = middle_frame_pixmap(heic_path, width=240)

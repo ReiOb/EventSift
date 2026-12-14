@@ -10,7 +10,8 @@ __pycache__/
 *.sqlite-journal
 _demo/
 
-# Lokālie eksperimenta rezultāti un personīgo video ekrānšāviņi
+# Lokālie eksperimenta rezultāti un personīgo mediju arhīvs
 results/
+local_archive/
 docs/gui_real_*.png
 docs/gui_live_*.png

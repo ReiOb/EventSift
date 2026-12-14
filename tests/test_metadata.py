@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from video_sorter.metadata import (
+from event_sift.metadata import (
     MetadataError,
     parse_avchd_mdpm_datetime,
     parse_creation_time,

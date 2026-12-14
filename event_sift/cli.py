@@ -1,4 +1,4 @@
-"""Komandrindas saskarne: python -m video_sorter list|organize ..."""
+"""EventSift komandrindas saskarne: python -m event_sift list|organize ..."""
 from __future__ import annotations
 
 import argparse
@@ -42,7 +42,9 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--quiet", action="store_true", help="Bez progresa joslas")
 
     parser = argparse.ArgumentParser(
-        prog="video_sorter", description="Notikumos balstīts video organizēšanas un kvalitātes filtrēšanas rīks")
+        prog="event_sift",
+        description="EventSift – notikumos balstīta video un foto organizēšanas un kvalitātes filtrēšanas programma",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_list = sub.add_parser("list", parents=[common], help="Parādīt video sarakstu ar vērtējumiem / eksportēt")

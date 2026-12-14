@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from video_sorter.config import load_config
-from video_sorter.models import VideoItem, VideoMetadata
+from event_sift.config import load_config
+from event_sift.models import VideoItem, VideoMetadata
 
 
 @pytest.fixture

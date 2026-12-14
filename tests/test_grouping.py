@@ -1,4 +1,4 @@
-from video_sorter.grouping import effective_gap_minutes, group_items, haversine_km
+from event_sift.grouping import effective_gap_minutes, group_items, haversine_km
 
 
 def test_time_gap_splits_events(cfg, make_item):

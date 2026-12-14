@@ -1,4 +1,4 @@
-# Video-sortera konfigurācija. Visi lauki ir neobligāti – trūkstošie tiek ņemti no noklusējuma.
+# EventSift konfigurācija. Visi lauki ir neobligāti – trūkstošie tiek ņemti no noklusējuma.
 
 media_mode: video             # video | both | photo (noklusējumā tikai video)
 extensions: [".mp4", ".mov", ".mkv", ".avi", ".mts", ".m2ts", ".ts"]
@@ -7,7 +7,7 @@ ffprobe_path: null            # piem. "C:/ffmpeg/bin/ffprobe.exe", ja nav PATH
 
 cache:
   enabled: true
-  path: ".video_sorter_cache.sqlite"
+  path: ".eventsift_cache.sqlite"
 
 grouping:
   method: time_gap            # time_gap (galvenā) | dbscan (alternatīva)

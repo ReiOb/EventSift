@@ -11,6 +11,10 @@ import sys
 import time
 from pathlib import Path
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -19,13 +23,12 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.metrics import adjusted_rand_score  # noqa: E402
 
-from evaluate import pair_metrics  # noqa: E402
-from video_sorter.cache import AnalysisCache, analysis_signature  # noqa: E402
-from video_sorter.config import load_config  # noqa: E402
-from video_sorter.exporter import export_csv, export_json  # noqa: E402
-from video_sorter.grouping import group_items  # noqa: E402
-from video_sorter.organizer import plan_organization  # noqa: E402
-from video_sorter.pipeline import analyze_folder  # noqa: E402
+from research.evaluate import pair_metrics  # noqa: E402
+from event_sift.config import load_config  # noqa: E402
+from event_sift.exporter import export_csv, export_json  # noqa: E402
+from event_sift.grouping import group_items  # noqa: E402
+from event_sift.organizer import plan_organization  # noqa: E402
+from event_sift.pipeline import analyze_folder  # noqa: E402
 
 
 def classify_source_group(item, root: Path) -> str:
@@ -46,7 +49,7 @@ def run_full_experiment(source_dir: Path, out_dir: Path) -> int:
     if cache_file.exists():
         cache_file.unlink()
 
-    cfg = load_config("config.yaml" if Path("config.yaml").is_file() else None)
+    cfg = load_config(str(ROOT_DIR / "config.yaml") if (ROOT_DIR / "config.yaml").is_file() else None)
     cfg["cache"]["enabled"] = True
     cfg["cache"]["path"] = str(cache_file)
     cfg["grouping"]["suggest_names"] = True
@@ -373,5 +376,5 @@ def run_full_experiment(source_dir: Path, out_dir: Path) -> int:
 
 if __name__ == "__main__":
     src = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r"G:\STUDENTIJA - VIDEO")
-    dst = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(r"results\full_experiment")
+    dst = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT_DIR / "local_archive" / "results" / "full_experiment"
     raise SystemExit(run_full_experiment(src, dst))

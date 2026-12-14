@@ -1,8 +1,8 @@
-"""Novērtēšanas skripts bakalaura pētnieciskajai daļai.
+"""EventSift novērtēšanas skripts bakalaura pētnieciskajai daļai.
 
 Lietošana:
-  python evaluate.py MAPE ground_truth.csv --out results --sweep-gaps 5,10,20,30,60,120
-  python evaluate.py --time-log templates/time_log.csv --out results   (tikai laika salīdzinājums)
+  python research/evaluate.py MAPE ground_truth.csv --out results --sweep-gaps 5,10,20,30,60,120
+  python research/evaluate.py --time-log research/templates/time_log.csv --out results
 
 ground_truth.csv kolonnas: file, true_event, manual_score
   file = ceļš attiecībā pret MAPE (vai tikai faila nosaukums), true_event = jebkura etiķete,
@@ -18,6 +18,10 @@ import sys
 import time
 from pathlib import Path
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -25,15 +29,15 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.metrics import adjusted_rand_score  # noqa: E402
 
-from video_sorter.comparison import (  # noqa: E402
+from event_sift.comparison import (  # noqa: E402
     compare_selection,
     load_manual_selection,
     sweep_selection_thresholds,
 )
-from video_sorter.config import ConfigError, load_config  # noqa: E402
-from video_sorter.grouping import group_items  # noqa: E402
-from video_sorter.metadata import FfprobeNotFoundError  # noqa: E402
-from video_sorter.pipeline import analyze_folder  # noqa: E402
+from event_sift.config import ConfigError, load_config  # noqa: E402
+from event_sift.grouping import group_items  # noqa: E402
+from event_sift.metadata import FfprobeNotFoundError  # noqa: E402
+from event_sift.pipeline import analyze_folder  # noqa: E402
 
 
 def pair_metrics(true_labels: list, pred_labels: list) -> dict:
@@ -110,7 +114,7 @@ def summarize_time_log(path: Path, out: Path) -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Video-sortera novērtēšana")
+    ap = argparse.ArgumentParser(description="EventSift novērtēšana")
     ap.add_argument("folder", nargs="?", help="Mape ar video")
     ap.add_argument("ground_truth", nargs="?", help="Ground truth CSV")
     ap.add_argument("--config", help="config.yaml ceļš")

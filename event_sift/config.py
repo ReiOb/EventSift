@@ -17,7 +17,7 @@ DEFAULT_CONFIG: dict = {
     "extensions": [".mp4", ".mov", ".mkv", ".avi", ".mts", ".m2ts", ".ts"],
     "photo_extensions": [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"],
     "ffprobe_path": None,  # None = meklēt PATH
-    "cache": {"enabled": True, "path": ".video_sorter_cache.sqlite"},
+    "cache": {"enabled": True, "path": ".eventsift_cache.sqlite"},
     "grouping": {
         "method": "time_gap",  # time_gap | dbscan
         "gap_minutes": 30,

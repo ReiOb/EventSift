@@ -1,9 +1,9 @@
 import json
 
-from video_sorter.exporter import export_csv, export_json
-from video_sorter.filtering import filter_items, sort_items
-from video_sorter.grouping import group_items
-from video_sorter.organizer import execute_plan, plan_organization
+from event_sift.exporter import export_csv, export_json
+from event_sift.filtering import filter_items, sort_items
+from event_sift.grouping import group_items
+from event_sift.organizer import execute_plan, plan_organization
 
 
 def build(cfg, make_item):
