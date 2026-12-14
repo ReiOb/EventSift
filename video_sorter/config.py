@@ -13,7 +13,9 @@ class ConfigError(ValueError):
 
 
 DEFAULT_CONFIG: dict = {
+    "media_mode": "video",  # video | both | photo
     "extensions": [".mp4", ".mov", ".mkv", ".avi", ".mts", ".m2ts", ".ts"],
+    "photo_extensions": [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"],
     "ffprobe_path": None,  # None = meklēt PATH
     "cache": {"enabled": True, "path": ".video_sorter_cache.sqlite"},
     "grouping": {
@@ -37,10 +39,12 @@ DEFAULT_CONFIG: dict = {
         "use_exposure": True,
         "technical": {"ref_width": 1920, "ref_height": 1080,
                       "ref_bitrate_mbps": 8.0, "resolution_share": 0.6},
+        "photo_technical": {"ref_megapixels": 12.0},
         "duration": {"min_ok": 3, "ideal_min": 6, "ideal_max": 60, "max_ok": 300},
         "motion": {"zero_low": 0.3, "full_low": 3.0, "full_high": 25.0, "zero_high": 70.0},
         "sharpness": {"ref_variance": 500.0},
         "exposure": {"zero_low": 15, "full_low": 70, "full_high": 180, "zero_high": 245},
+        "burst": {"enabled": True, "max_gap_seconds": 45.0, "max_hamming": 10},
     },
     "analysis": {
         "sample_fps": 1.0,
@@ -66,6 +70,8 @@ def deep_merge(base: dict, override: dict) -> dict:
 
 
 def validate_config(cfg: dict) -> None:
+    if cfg.get("media_mode", "video") not in ("video", "both", "photo"):
+        raise ConfigError("media_mode jābūt 'video', 'both' vai 'photo'.")
     g = cfg["grouping"]
     if g["method"] not in ("time_gap", "dbscan"):
         raise ConfigError("grouping.method jābūt 'time_gap' vai 'dbscan'.")
@@ -81,6 +87,16 @@ def validate_config(cfg: dict) -> None:
         raise ConfigError("scoring.duration: jābūt min_ok < ideal_min <= ideal_max < max_ok.")
     if cfg["analysis"].get("backend", "auto") not in ("auto", "opencv", "ffmpeg"):
         raise ConfigError("analysis.backend jābūt 'auto', 'opencv' vai 'ffmpeg'.")
+
+
+def active_extensions(cfg: dict) -> list:
+    """Atgriež meklējamo failu paplašinājumu sarakstu atbilstoši media_mode."""
+    mode = cfg.get("media_mode", "video")
+    if mode == "photo":
+        return list(cfg["photo_extensions"])
+    if mode == "both":
+        return list(cfg["extensions"]) + list(cfg["photo_extensions"])
+    return list(cfg["extensions"])
 
 
 def load_config(path: Optional[str] = None) -> dict:

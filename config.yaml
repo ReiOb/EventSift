@@ -1,6 +1,8 @@
 # Video-sortera konfigurācija. Visi lauki ir neobligāti – trūkstošie tiek ņemti no noklusējuma.
 
+media_mode: video             # video | both | photo (noklusējumā tikai video)
 extensions: [".mp4", ".mov", ".mkv", ".avi", ".mts", ".m2ts", ".ts"]
+photo_extensions: [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"]
 ffprobe_path: null            # piem. "C:/ffmpeg/bin/ffprobe.exe", ja nav PATH
 
 cache:
@@ -33,6 +35,8 @@ scoring:
     ref_height: 1080
     ref_bitrate_mbps: 8.0     # bitreits, no kura tiek dots pilns punktu skaits
     resolution_share: 0.6     # izšķirtspējas daļa tehniskajā vērtējumā (pārējais – bitreits)
+  photo_technical:
+    ref_megapixels: 12.0      # foto izšķirtspēja (MP), no kuras dod 100 punktus
   duration:                   # sekundes
     min_ok: 3                 # īsāks par šo -> stipri mazāk lietderīgs
     ideal_min: 6
@@ -50,6 +54,10 @@ scoring:
     full_low: 70
     full_high: 180
     zero_high: 245
+  burst:                      # sērijveida (līdzīgo) foto grupēšana ar 64 bitu dHash
+    enabled: true
+    max_gap_seconds: 45       # maks. laika starpība starp sērijas foto
+    max_hamming: 10           # maks. bitu atšķirība (0 = identiski, <=10 = viena aina)
 
 analysis:                     # maiņa invalidē keša kadru statistiku
   sample_fps: 1.0             # ~1 kadrs sekundē

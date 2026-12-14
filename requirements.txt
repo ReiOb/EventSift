@@ -6,6 +6,7 @@ scipy
 PyYAML
 tqdm
 Pillow
+pillow-heif
 matplotlib
 PySide6
 pytest

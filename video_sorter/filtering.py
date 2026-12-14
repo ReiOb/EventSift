@@ -15,8 +15,14 @@ SORT_KEYS = {
 }
 
 
-def filter_items(items: list, min_score: Optional[float] = None,
-                 event_id: Optional[int] = None, device: Optional[str] = None) -> list:
+def filter_items(
+    items: list,
+    min_score: Optional[float] = None,
+    event_id: Optional[int] = None,
+    device: Optional[str] = None,
+    media_type: Optional[str] = None,
+    hide_burst_duplicates: bool = False,
+) -> list:
     out = []
     for it in items:
         if min_score is not None and it.score < min_score:
@@ -24,6 +30,10 @@ def filter_items(items: list, min_score: Optional[float] = None,
         if event_id is not None and it.event_id != event_id:
             continue
         if device is not None and device.lower() not in (it.device or "").lower():
+            continue
+        if media_type is not None and it.media_type != media_type:
+            continue
+        if hide_burst_duplicates and it.burst_id is not None and not it.burst_best:
             continue
         out.append(it)
     return out

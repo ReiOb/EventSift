@@ -18,8 +18,12 @@ from .pipeline import analyze_folder
 
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("folder", help="Mape ar video failiem (meklē rekursīvi)")
+    common.add_argument("folder", help="Mape ar video/foto failiem (meklē rekursīvi)")
     common.add_argument("--config", help="Ceļš uz config.yaml (noklusējums: ./config.yaml, ja eksistē)")
+    common.add_argument("--media", choices=["video", "both", "photo"],
+                        help="Mediju režīms: video (noklusējums), both (video+foto) vai photo (tikai foto)")
+    common.add_argument("--hide-burst-duplicates", action="store_true",
+                        help="Paslēpt sērijveida foto dublikātus (atstāt tikai asāko no katras sērijas)")
     common.add_argument("--method", choices=["time_gap", "dbscan"], help="Grupēšanas metode")
     common.add_argument("--gap", type=float, help="Laika sprīdis minūtēs jaunam notikumam")
     common.add_argument("--sensitivity", choices=["low", "medium", "high"], help="Jutīgums")
@@ -54,6 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def apply_overrides(cfg: dict, args) -> dict:
+    if getattr(args, "media", None):
+        cfg["media_mode"] = args.media
     g = cfg["grouping"]
     if args.method:
         g["method"] = args.method
@@ -85,24 +91,28 @@ def print_report(events: list, items: list) -> None:
         evitems = [i for i in items if i.event_id == ev.id]
         avg = sum(i.score for i in evitems) / len(evitems)
         print(f"Notikums {ev.id:>2} ({ev.name}): {ev.start_time:%Y-%m-%d %H:%M} – {ev.end_time:%H:%M} | "
-              f"{len(evitems)} video | vid. vērtējums {avg:.1f}")
+              f"{len(evitems)} vienības | vid. vērtējums {avg:.1f}")
     rows = []
     for i in items:
         s = i.subscores
         f = lambda v: "-" if v is None else f"{v:.0f}"
+        if i.is_photo:
+            dur_txt = ("Foto★" if i.burst_best else "Foto(d)") if i.burst_id else "Foto"
+        else:
+            dur_txt = f"{i.duration:.0f}s"
         rows.append({
             "Not.": i.event_id,
             "Sākums": f"{i.start_time:%Y-%m-%d %H:%M:%S}",
             "Fails": i.path.name[:32],
             "Ierīce": (i.device or "-")[:18],
-            "Garums": f"{i.duration:.0f}s",
+            "Tips/Gar.": dur_txt,
             "Izšķ.": f"{i.metadata.width}x{i.metadata.height}",
             "VĒRT.": f"{i.score:.1f}",
             "Teh": f(s.technical), "Gar": f(s.duration), "Kust": f(s.motion),
             "Asum": f(s.sharpness), "Eksp": f(s.exposure),
         })
     print()
-    print(pd.DataFrame(rows).to_string(index=False) if rows else "Nav video, kas atbilst filtriem.")
+    print(pd.DataFrame(rows).to_string(index=False) if rows else "Nav vienību, kas atbilst filtriem.")
 
 
 def run(args) -> int:
@@ -112,13 +122,20 @@ def run(args) -> int:
     for path, msg in problems:
         print(f"BRĪDINĀJUMS: izlaists {path}: {msg}", file=sys.stderr)
     if not items:
-        print("Nav atrasts neviens derīgs video fails.")
+        print("Nav atrasts neviens derīgs mediju fails.")
         return 1
     events = group_items(items, cfg)
     g = cfg["grouping"]
-    print(f"Atrasti {len(items)} video, {len(events)} notikumi "
+    n_vid = sum(not i.is_photo for i in items)
+    n_ph = sum(i.is_photo for i in items)
+    n_dup = sum(i.is_photo and i.burst_id is not None and not i.burst_best for i in items)
+    dup_info = f", sēriju dublikāti: {n_dup}" if n_dup else ""
+    print(f"Atrasti {len(items)} faili ({n_vid} video, {n_ph} foto{dup_info}), {len(events)} notikumi "
           f"(metode: {g['method']}, sprīdis: {effective_gap_minutes(g):.0f} min).")
-    selected = filter_items(items, args.min_score, args.event, args.device)
+    selected = filter_items(
+        items, args.min_score, args.event, args.device,
+        hide_burst_duplicates=getattr(args, "hide_burst_duplicates", False),
+    )
     selected = sort_items(selected, args.sort, args.desc)
 
     if args.command == "list":

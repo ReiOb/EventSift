@@ -18,6 +18,7 @@ video-sorter/
 │  ├─ scanner.py          # rekursīva failu meklēšana
 │  ├─ metadata.py         # ffprobe + AVCHD (.MTS) SEI MDPM + faila nosaukuma laiks
 │  ├─ scoring.py          # apakšvērtējumi, kopējais vērtējums, kadru analīze (OpenCV / FFmpeg)
+│  ├─ photo.py            # foto: EXIF/GPS, asums, dHash sēriju (burst) dublikāti, HEIC
 │  ├─ grouping.py         # laika sprīdis / DBSCAN, ierīce, GPS, nosaukumu ieteikumi
 │  ├─ filtering.py        # filtri un kārtošana
 │  ├─ comparison.py       # salīdzināšana ar manuālo atlasi (precision / recall / F1)
@@ -27,10 +28,24 @@ video-sorter/
 │  ├─ pipeline.py         # visa analīzes plūsma
 │  ├─ cli.py              # komandrinda
 │  └─ gui.py              # PySide6 GUI (tabula, priekšskatījums, svari, salīdzināšana)
-└─ tests/                 # pytest (36 testi)
+└─ tests/                 # pytest (39 testi)
 ```
 
 Loģika (`grouping`, `scoring`, `filtering`, `organizer`, `exporter`) nav atkarīga no UI.
+
+## Foto atbalsts (neobligāts)
+
+Papildus video rīks spēj vērtēt un grupēt **fotoattēlus** (`.jpg`, `.jpeg`, `.png`, `.webp`, `.heic`, `.heif`):
+
+- **Režīms:** `config.yaml` → `media_mode: video | both | photo` (noklusējums `video`); CLI `--media both`; GUI nolaidējamā izvēlē „Tikai video / Video + Foto / Tikai foto”. Foto režīmā `ffprobe` nav vajadzīgs.
+- **Metadati:** uzņemšanas laiks (EXIF `DateTimeOriginal`), ierīce (Make/Model), izšķirtspēja (MP, ar EXIF orientāciju) un GPS. Foto un video vienā pasākumā automātiski nokļūst vienā notikumā.
+- **Vērtējums:** tehniskā daļa (megapikseļi pret `photo_technical.ref_megapixels`), asums (Laplacian variance) un ekspozīcija; video kritēriji (garums, kustība) foto netiek vērtēti, un svari tiek pārnormēti.
+- **Sērijveida (burst) foto:** līdzīgi foto (laika sprīdis ≤ 45 s un 64 bitu `dHash` atšķirība ≤ 10 biti) tiek apvienoti sērijā, asākais/labākais atzīmēts ar ★, pārējie ir dublikāti. Filtrs `--hide-burst-duplicates` (GUI: „Bez sēriju dubl.”) paslēpj dublikātus.
+- **Piemēri:**
+  ```powershell
+  python -m video_sorter list "D:\Atvaļinājums" --media both --hide-burst-duplicates --min-score 60
+  python -m video_sorter list "D:\Foto" --media photo --sort score --desc
+  ```
 
 ## Instalācija (Windows 10/11)
 

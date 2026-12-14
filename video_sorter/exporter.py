@@ -16,6 +16,7 @@ def item_to_row(item, event_names: Optional[dict] = None) -> dict:
     return {
         "file": item.path.name,
         "path": str(item.path.resolve()),
+        "media_type": m.media_type,
         "event_id": item.event_id,
         "event_name": (event_names or {}).get(item.event_id),
         "start": item.start_time.isoformat(sep=" ", timespec="seconds"),
@@ -30,6 +31,8 @@ def item_to_row(item, event_names: Optional[dict] = None) -> dict:
         "codec": m.codec,
         "gps_lat": m.gps[0] if m.gps else None,
         "gps_lon": m.gps[1] if m.gps else None,
+        "burst_id": item.burst_id,
+        "burst_best": item.burst_best if item.burst_id is not None else None,
         "score": item.score,
         "score_technical": r(s.technical),
         "score_duration": r(s.duration),

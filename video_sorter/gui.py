@@ -58,11 +58,12 @@ from .filtering import filter_items
 from .grouping import group_items
 from .metadata import FfprobeNotFoundError, find_ffprobe
 from .organizer import execute_plan, plan_organization
+from .photo import _to_rgb_no_warn, detect_photo_bursts, ensure_heif_registered, is_photo_path
 from .pipeline import analyze_folder
 from .scoring import WEIGHT_KEYS, ffmpeg_from_ffprobe, recompute_scores
 
 COLUMNS = [
-    "Not.", "Sākums", "Fails", "Ierīce", "Garums", "Izšķ.", "Vērtējums",
+    "Not.", "Sākums", "Fails", "Ierīce", "Tips/Gar.", "Izšķ.", "Vērtējums",
     "Teh.", "Gar.", "Kust.", "Asums", "Eksp.", "Manuāli",
 ]
 COL_SCORE = 6
@@ -117,8 +118,26 @@ def score_color(score: float) -> QColor:
 
 
 def middle_frame_pixmap(path, width: int = 340, duration: float = 0.0, ffprobe_path=None):
-    """Sīktēls no video vidējā kadra (.mts/.avi izmanto ffmpeg -ss, pārējie OpenCV ar rezervi)."""
+    """Sīktēls no fotoattēla (iesk. HEIC) vai video vidējā kadra (.mts/.avi -> ffmpeg -ss)."""
     p = Path(path)
+    if is_photo_path(p):
+        try:
+            from PIL import Image, ImageOps
+
+            ensure_heif_registered()
+            with Image.open(p) as raw_img:
+                img = _to_rgb_no_warn(raw_img)
+                w, h = img.size
+                if w > width:
+                    new_h = max(1, int(round(h * width / w)))
+                    img = img.resize((width, new_h), Image.Resampling.LANCZOS)
+                w, h = img.size
+                data = img.tobytes("raw", "RGB")
+                qimg = QImage(data, w, h, 3 * w, QImage.Format_RGB888).copy()
+                return QPixmap.fromImage(qimg)
+        except Exception:
+            return None
+
     prefer_ffmpeg = p.suffix.lower() in (".mts", ".m2ts", ".ts", ".avi")
 
     def via_ffmpeg():
@@ -420,13 +439,23 @@ class StatisticsDialog(QDialog):
         low_cnt = sum(s < 65 for s in scores)
         reset_cnt = sum(i.start_time.year < 2016 for i in items)
 
+        n_vid = sum(not i.is_photo for i in items)
+        n_ph = sum(i.is_photo for i in items)
+        n_dup = sum(i.is_photo and i.burst_id is not None and not i.burst_best for i in items)
+        if n_ph and n_vid:
+            sub1 = f"{n_vid} video ({total_dur_h:.1f} h) · {n_ph} foto ({n_dup} dubl.)"
+        elif n_ph:
+            sub1 = f"{n_ph} foto · sēriju dubl.: {n_dup} · {total_gb:.2f} GB"
+        else:
+            sub1 = f"{total_dur_h:.2f} h · {total_gb:.1f} GB"
+
         cards = [
-            ("ANALIZĒTIE VIDEO", f"{len(items)}", f"{total_dur_h:.2f} h · {total_gb:.1f} GB"),
+            ("ANALIZĒTIE FAILI", f"{len(items)}", sub1),
             ("NOTIKUMI", f"{len(events)}", f"Sprīdis: {self.win.gap_spin.value():.0f} min"),
             ("VĒRTĒJUMS (VID. / MED.)", f"{mean_score:.1f} / {med_score:.1f}",
              f"Min {min(scores):.1f} · Maks {max(scores):.1f}"),
             ("AUGSTA KVALITĀTE (≥80)", f"{high_cnt} ({100*high_cnt/len(items):.0f}%)",
-             f"Zem 65 p.: {low_cnt} video"),
+             f"Zem 65 p.: {low_cnt} vienības"),
         ]
         for title, val, sub in cards:
             self.kpi_bar.addWidget(self._make_card(title, val, sub), 1)
@@ -574,6 +603,13 @@ class MainWindow(QMainWindow):
         btn_browse = QPushButton("Izvēlēties…")
         btn_browse.setObjectName("secondary")
         btn_browse.clicked.connect(self._choose_folder)
+        self.media_combo = QComboBox()
+        for label, key in (("Tikai video", "video"), ("Video + Foto", "both"), ("Tikai foto", "photo")):
+            self.media_combo.addItem(label, key)
+        m_idx = self.media_combo.findData(self.cfg.get("media_mode", "video"))
+        if m_idx >= 0:
+            self.media_combo.setCurrentIndex(m_idx)
+
         self.gap_spin = QDoubleSpinBox()
         self.gap_spin.setRange(1, 1440)
         self.gap_spin.setSuffix(" min")
@@ -596,6 +632,7 @@ class MainWindow(QMainWindow):
 
         src.addWidget(self.folder_edit, 1)
         src.addWidget(btn_browse)
+        src.addWidget(self.media_combo)
         src.addWidget(QLabel("Sprīdis:"))
         src.addWidget(self.gap_spin)
         src.addWidget(self.sens_combo)
@@ -621,8 +658,13 @@ class MainWindow(QMainWindow):
         self.event_combo = QComboBox()
         self.event_combo.setMinimumWidth(220)
         self.device_combo = QComboBox()
+        self.type_filter_combo = QComboBox()
+        for label, key in (("Visi tipi", None), ("Tikai video", "video"), ("Tikai foto", "photo")):
+            self.type_filter_combo.addItem(label, key)
+        self.hide_burst_check = QCheckBox("Bez sēriju dubl.")
+        self.hide_burst_check.setToolTip("Paslēpt līdzīgos sērijveida foto dublikātus (dHash), atstājot asāko kadru")
         self.event_name_edit = QLineEdit()
-        self.event_name_edit.setPlaceholderText("Izvēlies video vai notikumu pārsaukšanai…")
+        self.event_name_edit.setPlaceholderText("Izvēlies vienību vai notikumu pārsaukšanai…")
         self.btn_use_suggested = QPushButton("Ieteikt")
         self.btn_use_suggested.setObjectName("secondary")
         self.btn_use_suggested.setToolTip("Ievietot automātisko nosaukuma ieteikumu no datuma/GPS")
@@ -638,7 +680,9 @@ class MainWindow(QMainWindow):
         fil.addWidget(self.event_combo)
         fil.addWidget(QLabel("Ierīce:"))
         fil.addWidget(self.device_combo)
-        fil.addSpacing(10)
+        fil.addWidget(self.type_filter_combo)
+        fil.addWidget(self.hide_burst_check)
+        fil.addSpacing(8)
         fil.addWidget(QLabel("Nosaukums:"))
         fil.addWidget(self.event_name_edit, 1)
         fil.addWidget(self.btn_use_suggested)
@@ -650,6 +694,8 @@ class MainWindow(QMainWindow):
         self.min_score.valueChanged.connect(self._populate)
         self.event_combo.currentIndexChanged.connect(self._on_event_filter_changed)
         self.device_combo.currentIndexChanged.connect(self._populate)
+        self.type_filter_combo.currentIndexChanged.connect(self._populate)
+        self.hide_burst_check.toggled.connect(self._populate)
 
         # 3) Tabula + Labais panelis (Priekšskatījums + Svaru slīdņi)
         self.model = QStandardItemModel(0, len(COLUMNS))
@@ -822,6 +868,7 @@ class MainWindow(QMainWindow):
             return
         selected_path = self._selected_item_path()
         recompute_scores(self.items, self.cfg)
+        detect_photo_bursts(self.items, self.cfg["scoring"].get("burst", {}))
         self._populate(preserve_path=selected_path)
 
     def _reset_weights(self):
@@ -905,6 +952,7 @@ class MainWindow(QMainWindow):
             self.dest_edit.setText(d)
 
     def _apply_settings(self):
+        self.cfg["media_mode"] = self.media_combo.currentData()
         g = self.cfg["grouping"]
         g["gap_minutes"] = self.gap_spin.value()
         g["sensitivity"] = self.sens_combo.currentData()
@@ -1024,6 +1072,8 @@ class MainWindow(QMainWindow):
                 min_score=self.min_score.value() if self.min_score.value() > 0 else None,
                 event_id=self.event_combo.currentData(),
                 device=self.device_combo.currentData(),
+                media_type=self.type_filter_combo.currentData(),
+                hide_burst_duplicates=self.hide_burst_check.isChecked(),
             )
             self.model.removeRows(0, self.model.rowCount())
             for it in self.visible:
@@ -1031,6 +1081,16 @@ class MainWindow(QMainWindow):
                 sub = lambda v: make_cell("-" if v is None else f"{v:.0f}", -1 if v is None else v, True)
                 score_cell = make_cell(f"{it.score:.1f}", it.score, True)
                 score_cell.setBackground(QBrush(score_color(it.score)))
+
+                if it.is_photo:
+                    if it.burst_id is not None:
+                        dur_txt = "Foto ★" if it.burst_best else "Foto (d)"
+                    else:
+                        dur_txt = "Foto"
+                    dur_sort = -1.0 if (it.burst_id and not it.burst_best) else 0.0
+                else:
+                    dur_txt = f"{it.duration:.0f} s"
+                    dur_sort = it.duration
 
                 is_sel = it.path in self.manual_selected
                 chk = QStandardItem("")
@@ -1044,7 +1104,7 @@ class MainWindow(QMainWindow):
                     make_cell(f"{it.start_time:%Y-%m-%d %H:%M:%S}", it.start_time.timestamp()),
                     make_cell(it.path.name),
                     make_cell(it.device or "-"),
-                    make_cell(f"{it.duration:.0f} s", it.duration, True),
+                    make_cell(dur_txt, dur_sort, True),
                     make_cell(f"{it.metadata.width}x{it.metadata.height}",
                               it.metadata.width * it.metadata.height),
                     score_cell, sub(s.technical), sub(s.duration), sub(s.motion),
@@ -1110,11 +1170,20 @@ class MainWindow(QMainWindow):
         if ev and ev.suggested_name and ev.suggested_name != ev.name:
             sug_line = f"<br><span style='color:#8fb4ff'>Ieteikums: {ev.suggested_name}</span>"
         warn = "".join(f"<br><span style='color:#e0b050'>⚠ {w}</span>" for w in it.warnings)
+        if it.is_photo:
+            mp = (m.width * m.height) / 1_000_000.0
+            burst_txt = ""
+            if it.burst_id is not None:
+                burst_txt = f" · Sērija #{it.burst_id} ({'★ labākais' if it.burst_best else 'dublikāts'})"
+            tech_line = f"Foto · {m.width}x{m.height} ({mp:.1f} MP) · {m.codec}{burst_txt}<br>"
+        else:
+            tech_line = f"{m.width}x{m.height} · {m.fps:g} fps · {m.codec} · {m.bitrate/1e6:.1f} Mb/s<br>"
+
         self.details.setText(
             f"<b>{rel_display}</b><br>"
             f"{ev_title} · {it.start_time:%Y-%m-%d %H:%M:%S}"
             f"{sug_line}<br>"
-            f"{m.width}x{m.height} · {m.fps:g} fps · {m.codec} · {m.bitrate/1e6:.1f} Mb/s<br>"
+            f"{tech_line}"
             f"Ierīce: {it.device or '–'} · Avots: {m.time_source}<br>"
             f"<b>Vērtējums: {it.score:.1f}</b> "
             f"(Teh {fmt(s.technical)} · Gar {fmt(s.duration)} · "

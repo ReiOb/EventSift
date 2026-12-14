@@ -87,9 +87,28 @@ def score_exposure(brightness: list, ecfg: dict) -> Optional[float]:
     return 100 * sum(vals) / len(vals)
 
 
+def score_photo_technical(width: int, height: int, ptcfg: dict) -> float:
+    ref_px = float(ptcfg.get("ref_megapixels", 12.0)) * 1_000_000.0
+    if ref_px <= 0 or width <= 0 or height <= 0:
+        return 0.0
+    return clamp(100.0 * min(1.0, (width * height) / ref_px))
+
+
 def compute_subscores(meta: VideoMetadata, stats: Optional[dict], cfg: dict) -> SubScores:
     """stats = {'sharpness': [...], 'brightness': [...], 'motion': [...]} vai None."""
     sc = cfg["scoring"]
+    if meta.media_type == "photo":
+        sub = SubScores(
+            technical=score_photo_technical(meta.width, meta.height, sc.get("photo_technical", {})),
+            duration=None,
+            motion=None,
+        )
+        if stats:
+            sub.sharpness = score_sharpness(stats.get("sharpness", []), sc["sharpness"])
+            if sc.get("use_exposure", True):
+                sub.exposure = score_exposure(stats.get("brightness", []), sc["exposure"])
+        return sub
+
     sub = SubScores(
         technical=score_technical(meta.width, meta.height, meta.bitrate, sc["technical"]),
         duration=score_duration(meta.duration, sc["duration"]),

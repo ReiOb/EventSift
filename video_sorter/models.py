@@ -12,7 +12,8 @@ class VideoMetadata:
     """Video metadati no ffprobe."""
 
     creation_time: datetime  # uzņemšanas sākums (lokālais laiks, bez laika joslas)
-    time_source: str = "creation_time"  # "creation_time" vai "mtime"
+    time_source: str = "creation_time"  # "creation_time" | "exif" | "avchd_mdpm" | "filename" | "mtime"
+    media_type: str = "video"  # "video" vai "photo"
     make: Optional[str] = None
     model: Optional[str] = None
     width: int = 0
@@ -36,6 +37,7 @@ class VideoMetadata:
         return {
             "creation_time": self.creation_time.isoformat(),
             "time_source": self.time_source,
+            "media_type": self.media_type,
             "make": self.make,
             "model": self.model,
             "width": self.width,
@@ -50,6 +52,7 @@ class VideoMetadata:
     @classmethod
     def from_dict(cls, d: dict) -> "VideoMetadata":
         d = dict(d)
+        d.setdefault("media_type", "video")
         d["creation_time"] = datetime.fromisoformat(d["creation_time"])
         if d.get("gps"):
             d["gps"] = tuple(d["gps"])
@@ -85,6 +88,17 @@ class VideoItem:
     event_id: Optional[int] = None
     processing_time: float = 0.0  # sekundes (mērījumiem evaluate.py)
     warnings: list = field(default_factory=list)
+    dhash: Optional[str] = None  # 64 bitu uztveres jaucējkods (foto sērijām)
+    burst_id: Optional[int] = None  # sērijveida foto grupas numurs
+    burst_best: bool = True  # vai šis ir labākais/asākais kadrs sērijā
+
+    @property
+    def media_type(self) -> str:
+        return self.metadata.media_type
+
+    @property
+    def is_photo(self) -> bool:
+        return self.metadata.media_type == "photo"
 
     @property
     def start_time(self) -> datetime:
