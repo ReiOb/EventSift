@@ -12,8 +12,14 @@ from typing import Optional
 from .models import VideoMetadata
 
 
+CACHE_ALGO_VERSION = 2
+
+
 def analysis_signature(cfg: dict) -> str:
-    raw = json.dumps(cfg["analysis"], sort_keys=True)
+    """Paraksts tikai no pikseļu analīzi ietekmējošajiem parametriem (workers kešu neinvalidē)."""
+    acfg = {k: v for k, v in cfg["analysis"].items() if k != "workers"}
+    acfg["_v"] = CACHE_ALGO_VERSION
+    raw = json.dumps(acfg, sort_keys=True)
     return hashlib.md5(raw.encode("utf-8")).hexdigest()
 
 

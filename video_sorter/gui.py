@@ -1003,7 +1003,10 @@ class MainWindow(QMainWindow):
             parts_txt = f"{n_ph} foto"
         else:
             parts_txt = f"{n_vid} video"
-        msg = f"Gatavs: {parts_txt}, {len(self.events)} notikumi."
+        if not items:
+            msg = "Nav atrasts neviens atbilstošs fails."
+        else:
+            msg = f"Gatavs: {parts_txt}, {len(self.events)} notikumi."
         if problems:
             msg += f" Izlaisti faili: {len(problems)}."
             QMessageBox.warning(self, "Daži faili izlaisti",
@@ -1011,8 +1014,23 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(msg)
 
     def set_data(self, items: list):
-        """Ielādē jau analizētus video (izmanto arī ekrānšāviņu skripts un testi)."""
+        """Ielādē jau analizētus failus (izmanto arī ekrānšāviņu skripts un testi)."""
         self.items = items
+        if not self.items:
+            self.events, self.visible = [], []
+            self._updating_table = True
+            try:
+                self.model.removeRows(0, self.model.rowCount())
+            finally:
+                self._updating_table = False
+            self._refresh_filter_options()
+            self.thumb.setPixmap(QPixmap())
+            self.thumb.setText("Izvēlies failu tabulā")
+            self.details.setText("")
+            self.event_name_edit.setText("")
+            self._update_count_label()
+            self._set_actions_enabled(False)
+            return
         recompute_scores(self.items, self.cfg)
         self._regroup()
 
@@ -1269,6 +1287,18 @@ class MainWindow(QMainWindow):
         bb.rejected.connect(dlg.reject)
         lay.addWidget(bb)
         dlg.exec()
+
+    def closeEvent(self, event):
+        if self.worker is not None and self.worker.isRunning():
+            ans = QMessageBox.question(
+                self, "Analīze vēl darbojas",
+                "Failu analīze vēl nav pabeigta. Vai tiešām aizvērt programmu?",
+            )
+            if ans != QMessageBox.Yes:
+                event.ignore()
+                return
+            self.worker.wait(5000)
+        super().closeEvent(event)
 
 
 def load_default_config() -> dict:

@@ -141,4 +141,18 @@ def test_gui_weights_event_rename_and_comparison(cfg, make_item):
     stats_dlg = StatisticsDialog(win)
     assert stats_dlg.kpi_bar.count() == 4
     stats_dlg.close()
+
+    # Tukšas mapes ielāde pilnībā iztīra iepriekšējās tabulas rindas
+    win.set_data([])
+    assert win.proxy.rowCount() == 0 and win.events == []
     win.close()
+
+
+def test_cache_signature_ignores_workers(cfg):
+    from video_sorter.cache import analysis_signature
+
+    sig1 = analysis_signature(cfg)
+    cfg["analysis"]["workers"] = 1
+    assert analysis_signature(cfg) == sig1
+    cfg["analysis"]["resize_width"] = 320
+    assert analysis_signature(cfg) != sig1

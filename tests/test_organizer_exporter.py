@@ -55,3 +55,15 @@ def test_export_csv_json(cfg, make_item, tmp_path):
     assert "score_sharpness" in csv_path.read_text(encoding="utf-8-sig").splitlines()[0]
     data = json.loads(json_path.read_text(encoding="utf-8"))
     assert len(data["events"]) == 2 and len(data["events"][0]["videos"]) == 2
+
+
+def test_organizer_windows_edge_cases(cfg, make_item, tmp_path):
+    items = [make_item("a.mp4", "2024-05-01 10:00:00"),
+             make_item("A.MP4", "2024-05-01 10:02:00")]
+    events = group_items(items, cfg)
+    events[0].name = "Pasakums 1..."  # punkts nosaukuma beigās (Windows aizliegts)
+    plan = plan_organization(events, tmp_path)
+    assert not plan[0].dst.parent.name.endswith(".")
+    # Case-insensitive kolīzijas pārbaude (a.mp4 un A.MP4 nevar būt identiski ceļi)
+    assert str(plan[0].dst).lower() != str(plan[1].dst).lower()
+

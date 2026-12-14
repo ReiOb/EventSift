@@ -18,7 +18,8 @@ class PlannedAction:
 
 
 def _safe(name: str) -> str:
-    return re.sub(r'[<>:"/\\|?*]', "_", name).strip()
+    cleaned = re.sub(r'[<>:"/\\|?*]', "_", name).strip(" .")
+    return cleaned or "unnamed"
 
 
 def plan_organization(events: list, dest, rename: bool = False,
@@ -29,22 +30,21 @@ def plan_organization(events: list, dest, rename: bool = False,
     """
     dest = Path(dest)
     allowed_paths = {i.path for i in allowed} if allowed is not None else None
-    used: set = set()
+    used: set[str] = set()
     plan = []
     for ev in events:
         folder = dest / f"{ev.start_time.year}" / _safe(ev.name)
         for it in ev.items:
             if allowed_paths is not None and it.path not in allowed_paths:
                 continue
-            fname = it.path.name
-            if rename:
-                fname = f"{it.start_time:%Y%m%d_%H%M%S}_{fname}"
-            target = folder / _safe(fname)
+            fname = _safe(f"{it.start_time:%Y%m%d_%H%M%S}_{it.path.name}" if rename else it.path.name)
+            stem, suffix = Path(fname).stem, Path(fname).suffix
+            target = folder / fname
             n = 1
-            while target in used or target.exists():
-                target = folder / f"{Path(fname).stem}_{n}{Path(fname).suffix}"
+            while str(target).lower() in used or target.exists():
+                target = folder / f"{stem}_{n}{suffix}"
                 n += 1
-            used.add(target)
+            used.add(str(target).lower())
             plan.append(PlannedAction(it.path, target, ev.id))
     return plan
 
@@ -61,6 +61,9 @@ def execute_plan(plan: list, mode: str = "dry-run",
             done += 1
             continue
         try:
+            if act.src.resolve() == act.dst.resolve():
+                done += 1
+                continue
             act.dst.parent.mkdir(parents=True, exist_ok=True)
             if mode == "copy":
                 shutil.copy2(act.src, act.dst)
